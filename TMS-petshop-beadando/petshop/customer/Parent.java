@@ -37,31 +37,35 @@ public class Parent extends Customer {
 
     @Override
     public void run() {
+        boolean enteredShop = false;
         try {
-            // 1. lépjünk be a boltba (paramétert ellenőrizd a PetShop-ban!)
             petShop.enterShop();
+            enteredShop = true;
 
-            // 2-3. várjuk meg az összes gyerek választását és gyűjtsük össze az állatokat
             choosingFinishedLatch.await();
 
             List<Pet> chosenPets = new ArrayList<>();
             selectedPets.drainTo(chosenPets);
 
-            // 4. küldjük el a fizetési kérelmeket (metódusnevet ellenőrizd a PetShop-ban!)
+            List<CheckoutRequest> requests = new ArrayList<>();
             for (Pet pet : chosenPets) {
-                petShop.goToCheckout(new CheckoutRequest(this, pet));
+                CheckoutRequest request = new CheckoutRequest(this, pet);
+                requests.add(request);
+                petShop.goToCheckout(request);
             }
 
-            // 5. jelezzük minden gyereknek, hogy indulhatnak haza
-            for (int i = 0; i < numberOfChildren; i++) {
-                familyFinished.put(true);
+            for (CheckoutRequest request : requests) {
+                request.awaitProcessed();
             }
-
-            // 6. hagyjuk el a boltot
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } finally{
-            petShop.leaveShop();
+        } finally {
+            for (int i = 0; i < numberOfChildren; i++) {
+                familyFinished.offer(true);
+            }
+            if (enteredShop) {
+                petShop.leaveShop();
+            }
         }
     }
 }
