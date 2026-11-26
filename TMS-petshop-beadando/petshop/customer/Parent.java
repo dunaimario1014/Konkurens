@@ -2,63 +2,66 @@ package petshop.customer;
 
 import petshop.PetShop;
 import petshop.pet.Pet;
-
+import petshop.CheckoutRequest;
+import java.util.concurrent.CountDownLatch;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.CountDownLatch;
 
 public class Parent extends Customer {
     private int numberOfChildren;
     private BlockingQueue<Pet> selectedPets;
     private BlockingQueue<Boolean> familyFinished;
-    private CountDownLatch goHomeLatch;
+    private CountDownLatch choosingFinishedLatch;
 
     public Parent(String name, PetShop petShop, int numberOfChildren) {
         super(name, petShop);
         this.numberOfChildren = numberOfChildren;
         this.selectedPets = new LinkedBlockingQueue<>();
         this.familyFinished = new LinkedBlockingQueue<>();
-        this.choiceLatch = new CountDownLatch(numberOfChildren);
-        this.goHomeLatch = new CountDownLatch(1);
+        this.choosingFinishedLatch = new CountDownLatch(numberOfChildren);
+    }
+
+    public void notifyChildFinished() {
+        choosingFinishedLatch.countDown();
     }
 
     public void addSelectedPet(Pet pet) throws InterruptedException {
-        // TODO: helyezzük az állatot a selectedPets sorba
-        selectedPets.add(pet);
+        selectedPets.put(pet);
     }
 
     public void awaitFamilyFinished() throws InterruptedException {
-        // TODO: vegyünk ki egy tokent a familyFinished sorból
         familyFinished.take();
     }
 
     @Override
     public void run() {
-        try{
+        try {
+            // 1. lépjünk be a boltba (paramétert ellenőrizd a PetShop-ban!)
+            petShop.enterShop();
 
-            // TODO: 1. lépjünk be a boltba
-            petShop.enterShop;
-            // TODO: 2. várjuk meg, amíg minden gyerek befejezi a választást
-            for (int i = 0; i < numberOfChildren; i++) {
-                awaitFamilyFinished();
-            }
-            // TODO: 3. kérjük le a kiválasztott állatokat
+            // 2-3. várjuk meg az összes gyerek választását és gyűjtsük össze az állatokat
+            choosingFinishedLatch.await();
+
             List<Pet> chosenPets = new ArrayList<>();
+            selectedPets.drainTo(chosenPets);
 
+            // 4. küldjük el a fizetési kérelmeket (metódusnevet ellenőrizd a PetShop-ban!)
+            for (Pet pet : chosenPets) {
+                petShop.goToCheckout(new CheckoutRequest(this, pet));
+            }
+
+            // 5. jelezzük minden gyereknek, hogy indulhatnak haza
             for (int i = 0; i < numberOfChildren; i++) {
-                Pet pet = selectedPets.take();
-                chosenPets.add(pet);
+                familyFinished.put(true);
             }
-            // TODO: 4. küldjük el a fizetési kérelmeket
-            for(Pet pet : selectedPets){
-                pestShop.CheckoutRequest(this, pet);
-            }
-            // TODO: 5. jelezzük a gyerekeknek, hogy indulhatnak haza
-            goHomeLatch.countDown();
-            // TODO: 6. hagyjuk el a boltot
-            petShop.leaveShop();
-        } catch(InterruptedException e){
+
+            // 6. hagyjuk el a boltot
+        } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally{
+            petShop.leaveShop();
         }
     }
 }

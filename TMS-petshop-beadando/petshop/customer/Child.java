@@ -1,7 +1,7 @@
 package petshop.customer;
 
 import petshop.pet.Pet;
-
+import java.util.concurrent.ThreadLocalRandom;
 public class Child extends Customer {
     private Parent parent;
 
@@ -12,16 +12,21 @@ public class Child extends Customer {
 
     @Override
     public void run() {
+        petShop.enterShop();
         try {
-            // TODO: 1. lépjen be a boltba
-            // TODO: 2. nézelődjön 1-3 másodpercig
-            // TODO: 3. válasszon egy elérhető állatot
-            Pet selectedPet = null;
-            // TODO: 4. sikeres választás esetén: parent.addSelectedPet(selectedPet);
+            Thread.sleep(ThreadLocalRandom.current().nextInt(1000, 3001));
+
+            Pet selectedPet = petShop.getRandomPet();
+            if (selectedPet != null) {
+                parent.addSelectedPet(selectedPet);
+            }
+            // ha a gyerek külön jelzi a választás végét a szülőnek, az is itt marad
+
+            parent.awaitFamilyFinished();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } finally {
-            // TODO: 5. jelezze a szülőnek, hogy befejezte a választást
-            // TODO: 6. várja meg, amíg a szülő engedélyezi a család távozását
-            // TODO: 7. lépjen ki a boltból
+            petShop.leaveShop();
         }
     }
 }
